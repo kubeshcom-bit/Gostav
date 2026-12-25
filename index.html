@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0d14">
+<title>Контроль ставок</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ставки">
+
+<style>
+  :root {
+    --bg: #0b0d14; --card: rgba(255,255,255,0.05); --line: rgba(255,255,255,0.08);
+    --txt: #eef0f7; --mute: #8b92a8; --ok: #34d399; --bad: #fb7185;
+    --acc: #818cf8; --acc2: #22d3ee; --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--txt);
+    font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(900px 500px at 10% -10%, rgba(129,140,248,.25), transparent 60%),
+      radial-gradient(700px 400px at 110% 10%, rgba(34,211,238,.18), transparent 60%),
+      var(--bg);
+    padding: 20px 16px 40px;
+  }
+  .wrap { max-width: 600px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: -.02em; }
+  .tag { font-size: 12px; color: var(--mute); margin: 2px 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-radius: 20px; padding: 18px; margin-bottom: 14px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--mute); margin: 0 0 12px; font-weight: 600; }
+  h3 { font-size: 15px; margin: 0 0 4px; }
+  .mute { color: var(--mute); font-size: 13px; }
+  .pos { color: var(--ok); } .neg { color: var(--bad); } .warn { color: var(--warn); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat { background: rgba(255,255,255,.04); border-radius: 14px; padding: 12px; }
+  .stat .v { font-size: 19px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .hidden { display: none !important; }
+
+  .tip { margin-top: 10px; font-size: 14px; min-height: 40px; background: rgba(0,0,0,.3); border-radius: 12px; padding: 10px 12px; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--mute); margin-top: 8px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .seg { display: inline-flex; gap: 6px; background: rgba(0,0,0,.3); border-radius: 12px; padding: 4px; margin-bottom: 12px; }
+  .seg button { background: none; color: var(--mute); padding: 8px 12px; font-size: 13px; width: auto; }
+  .seg button.on { background: rgba(255,255,255,.1); color: var(--txt); }
+
+  .bar { height: 10px; background: rgba(255,255,255,.07); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .bar > div { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--ok), var(--warn), var(--bad)); transition: width .4s; }
+  .bar.goal > div, .bar.cat > div { background: linear-gradient(90deg, var(--acc), var(--acc2)); }
+
+  label.f { display: block; font-size: 12px; color: var(--mute); margin: 10px 0 6px; }
+  input, select, textarea { width: 100%; background: rgba(0,0,0,.35); color: var(--txt);
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 16px; font-family: inherit; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--acc); }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; min-width: 0; }
+
+  button { font: inherit; font-weight: 600; border: 0; cursor: pointer; border-radius: 14px; padding: 14px 16px;
+    color: #0b0d14; background: linear-gradient(135deg, var(--acc), var(--acc2)); transition: transform .08s, opacity .2s; width: 100%; }
+  button:active { transform: scale(.98); }
+  button.ghost { background: rgba(255,255,255,.08); color: var(--txt); }
+  button.small { width: auto; padding: 10px 14px; font-size: 14px; }
+  button.danger { background: linear-gradient(135deg, #fb7185, #f97316); }
+  button.ok { background: linear-gradient(135deg, #34d399, #22d3ee); }
+  button.win { background: linear-gradient(135deg, #34d399, #22d3ee); }
+  button.loss { background: linear-gradient(135deg, #fb7185, #f97316); }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  .btns { display: grid; gap: 10px; margin-top: 12px; }
+  .btns.two { grid-template-columns: 1fr 1fr; }
+
+  .tabs { display: flex; gap: 4px; background: rgba(0,0,0,.3); border-radius: 12px; padding: 4px; margin-bottom: 14px; overflow-x: auto; }
+  .tabs button { background: none; color: var(--mute); padding: 10px 8px; font-size: 13px; font-weight: 600; white-space: nowrap; flex: 1; }
+  .tabs button.on { background: rgba(255,255,255,.1); color: var(--txt); }
+
+  .pause { text-align: center; padding: 8px 0 4px; }
+  .timer { font-size: 56px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em;
+    background: linear-gradient(135deg, var(--acc), var(--acc2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .msg { font-size: 13px; color: var(--mute); min-height: 18px; margin-top: 10px; }
+
+  .bet-blocks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bet-block { border-radius: 16px; padding: 14px; border: 1px solid var(--line); }
+  .bet-block.win { background: rgba(52,211,153,.06); border-color: rgba(52,211,153,.3); }
+  .bet-block.loss { background: rgba(251,113,133,.06); border-color: rgba(251,113,133,.3); }
+  .bet-block h3 { font-size: 15px; }
+  .bet-block.win h3 { color: var(--ok); }
+  .bet-block.loss h3 { color: var(--bad); }
+  .bet-block input { padding: 10px; font-size: 15px; }
+  .bet-block button { margin-top: 12px; padding: 12px; font-size: 14px; }
+
+  .item { display: flex; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: center; }
+  .item:last-child { border-bottom: 0; }
+  .item .amt { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .item .sub { font-size: 12px; color: var(--mute); margin-top: 3px; }
+  .item .del { background: none; color: var(--mute); width: auto; padding: 4px 8px; font-size: 16px; }
+
+  .cat-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .cat-row:last-child { border-bottom: 0; }
+  .cat-head { display: flex; justify-content: space-between; font-size: 14px; gap: 10px; }
+  .cat-head span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cat-inputs { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  .cat-inputs input { padding: 8px 10px; font-size: 14px; }
+  .cat-inputs span { font-size: 13px; color: var(--mute); white-space: nowrap; }
+
+  .goal { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .goal:last-child { border-bottom: 0; }
+  .goal-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .goal-head b { font-size: 16px; }
+  .goal-nums { font-size: 13px; color: var(--mute); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .goal-actions { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+  .goal-actions input { padding: 10px; font-size: 15px; flex: 1; }
+  .goal-actions button { padding: 10px 14px; font-size: 14px; width: auto; flex: 0 0 auto; }
+  .goal-actions .del { background: none; color: var(--mute); padding: 10px 6px; }
+
+  .calc-res { margin-top: 14px; display: grid; gap: 8px; }
+  .calc-res div { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; background: rgba(255,255,255,.04); border-radius: 12px; padding: 12px; }
+  .calc-res div span:last-child { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+  table.plan { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; font-variant-numeric: tabular-nums; }
+  table.plan th, table.plan td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+  table.plan th:first-child, table.plan td:first-child { text-align: left; }
+  table.plan th { color: var(--mute); font-weight: 600; }
+
+  .help { border: 1px solid rgba(251,113,133,.35); background: rgba(251,113,133,.06); }
+  .help ul { margin: 0; padding-left: 18px; }
+  .help li { font-size: 14px; margin: 8px 0; line-height: 1.4; }
+
+  /* ===== современный вид ===== */
+  .card { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+  .card:hover { transform: translateY(-2px); border-color: rgba(129,140,248,.35); box-shadow: 0 10px 40px -12px rgba(129,140,248,.35); }
+  .stat { transition: transform .2s ease; }
+  .stat:hover { transform: scale(1.02); }
+  .stat .v { transition: color .3s; }
+  .tabs { box-shadow: inset 0 0 0 1px var(--line); }
+  .tabs button { transition: all .25s ease; border-radius: 9px; }
+  .tabs button.on { background: linear-gradient(135deg, rgba(129,140,248,.35), rgba(34,211,238,.25)); box-shadow: 0 4px 14px -4px rgba(129,140,248,.6); color: #fff; }
+  button { position: relative; overflow: hidden; box-shadow: 0 6px 20px -8px rgba(129,140,248,.7); }
+  button::after { content: ""; position: absolute; inset: 0; background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,.35) 50%, transparent 70%);
+    transform: translateX(-120%); transition: transform .6s ease; }
+  button:hover::after { transform: translateX(120%); }
+  button.ghost { box-shadow: none; }
+  .bar { height: 12px; }
+  .bar > div { position: relative; animation: fillIn 1s cubic-bezier(.2,.8,.2,1) both; box-shadow: 0 0 12px -2px currentColor; }
+  .bar > div::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);
+    background-size: 200% 100%; animation: shimmer 2.4s linear infinite; border-radius: inherit; }
+  @keyframes fillIn { from { width: 0 !important; } }
+  @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .line-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.4s ease-out forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .bar-rect { transform-box: fill-box; transform-origin: 50% 100%; animation: grow .6s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes grow { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+  #ringArc { transition: stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 0 8px rgba(129,140,248,.7)); }
+  .ring .num b { background: linear-gradient(135deg, #c7d2fe, #67e8f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tip { transition: background .3s; border: 1px solid var(--line); }
+  input, select, textarea { transition: border-color .2s, box-shadow .2s; }
+  input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 4px rgba(129,140,248,.2); }
+  .log-item, .item { transition: background .2s; }
+  .item:hover { background: rgba(255,255,255,.03); border-radius: 10px; }
+  .calc-res div { transition: transform .2s; }
+  .calc-res div:hover { transform: translateX(3px); }
+  .amt { text-shadow: 0 0 12px currentColor; }
+  .pos, .neg { text-shadow: 0 0 10px currentColor; }
+  h1 { background: linear-gradient(135deg, #e0e7ff, #67e8f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  .goal-top { display: flex; gap: 16px; align-items: center; }
+  .jar { width: 96px; height: 112px; flex: 0 0 96px; filter: drop-shadow(0 8px 18px rgba(99,102,241,.25)); }
+  .fill-g { transition: transform 1.3s cubic-bezier(.2,.8,.2,1); }
+  .wave { animation: wave 2.6s linear infinite; }
+  @keyframes wave { from { transform: translateX(0); } to { transform: translateX(-60px); } }
+  .goal-info { flex: 1; min-width: 0; }
+  .goal.bump .jar { animation: bump .7s cubic-bezier(.2,.8,.2,1); }
+  @keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.12) rotate(-2deg); } 100% { transform: scale(1); } }
+  .goal { padding: 16px 0; }
+  .goal-nums { margin-top: 2px; }
+
+  .chart-scroll { overflow-x: auto; overflow-y: hidden; border-radius: 12px; background: rgba(0,0,0,.25); padding: 6px 0; -webkit-overflow-scrolling: touch; }
+  .chart { display: block; height: 330px; }
+  .chart-scroll::-webkit-scrollbar { height: 6px; }
+  .chart-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 6px; }
+
+  .bottom-nav { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom));
+    width: calc(100% - 24px); max-width: 568px; z-index: 50; margin: 0;
+    background: rgba(15,18,30,.78); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--line); box-shadow: 0 12px 40px -10px rgba(0,0,0,.6); }
+  .bottom-nav button { font-size: 12px; padding: 10px 4px; }
+  .bottom-nav button.on { color: #fff; }
+  body { padding-bottom: 110px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Контроль ставок</h1>
+  <div class="tag" id="today">—</div>
+
+
+  <!-- ===== СЕГОДНЯ ===== -->
+  <div data-panel="today">
+    <section class="card">
+      <h2>Итоги по ставкам</h2>
+      <div class="grid3">
+        <div class="stat"><span class="mute">Сегодня</span><div class="v" id="todayNet">0</div></div>
+        <div class="stat"><span class="mute">7 дней</span><div class="v" id="weekNet">0</div></div>
+        <div class="stat"><span class="mute">Месяц</span><div class="v" id="monthNet">0</div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Баланс по ставкам (свечи)</h2>
+      <div class="seg">
+        <button data-range="30">30 ставок</button>
+        <button class="on" data-range="90">90 ставок</button>
+        <button data-range="365">365 ставок</button>
+      </div>
+      <div class="chart-scroll"><svg id="chart" class="chart" viewBox="0 0 560 330"></svg></div>
+      <div class="tip" id="tip">Нажми на свечу, чтобы увидеть детали ставки.</div>
+      <div class="legend">
+        <span><i style="background:#22c55e"></i>Рост</span>
+        <span><i style="background:#ef4444"></i>Падение</span>
+        <span><i style="background:#facc15"></i>Средняя за 7 ставок</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Записать ставку</h2>
+      <div class="bet-blocks">
+        <div class="bet-block win">
+          <h3>Выигрыш</h3>
+          <label class="f">Выиграл, ₽</label>
+          <input id="winAmt" type="text" inputmode="numeric" data-money>
+          <button class="win" onclick="addBet('win')">Записать выигрыш</button>
+        </div>
+        <div class="bet-block loss">
+          <h3>Проигрыш</h3>
+          <label class="f">Проиграл, ₽</label>
+          <input id="lossAmt" type="text" inputmode="numeric" data-money>
+          <button class="loss" onclick="addBet('loss')">Записать проигрыш</button>
+        </div>
+      </div>
+      <div class="msg" id="betMsg"></div>
+    </section>
+
+    <section class="card help">
+      <h2 style="color:#fda4af">Если становится тяжело</h2>
+      <ul>
+        <li>Не пополняй счёт и не бери в долг, даже если «вот-вот отыграешься».</li>
+        <li>Удали сохранённые карты из букмекерских приложений и браузера.</li>
+        <li>Попроси близкого человека временно забрать доступ к карте или онлайн-банку.</li>
+        <li>Включи самоисключение у букмекера и блокировку гемблинга у банка.</li>
+        <li>Поговори со специалистом по игровой зависимости. Есть группы взаимопомощи, например «Анонимные игроки».</li>
+        <li>Если мысли становятся мрачными или кажется, что выхода нет, сразу расскажи близким или обратись в экстренные службы.</li>
+      </ul>
+    </section>
+  </div>
+
+  <!-- ===== ДОХОДЫ ===== -->
+
+  <!-- ===== БЮДЖЕТ ===== -->
+  <div data-panel="budget" class="hidden">
+    <section class="card">
+      <h2>Распределение дохода</h2>
+      <p class="mute" style="margin:0 0 12px">Вписывай суммы в рублях по категориям. Строка «Ставки» лучше оставить нулём, пока долги и накопления не закрыты.</p>
+      <div id="budgetList"></div>
+      <div class="msg" id="budgetSum"></div>
+      <div class="btns"><button class="ghost" onclick="saveBudget()">Сохранить распределение</button></div>
+      <div class="msg" id="budgetMsg"></div>
+    </section>
+  </div>
+
+  <!-- ===== ЦЕЛИ ===== -->
+  <div data-panel="goals" class="hidden">
+    <section class="card">
+      <h2>Новая цель</h2>
+      <label class="f">Название</label>
+      <input id="goalName" placeholder="например, подушка безопасности или отпуск">
+      <div class="row">
+        <div><label class="f">Сумма цели, ₽</label><input id="goalTarget" type="text" inputmode="numeric" data-money></div>
+        <div><label class="f">Уже отложено, ₽</label><input id="goalSaved" type="text" inputmode="numeric" data-money value="0"></div>
+      </div>
+      <div class="btns"><button onclick="addGoal()">Добавить цель</button></div>
+      <div class="msg" id="goalMsg"></div>
+    </section>
+    <section class="card">
+      <h2>Мои цели</h2>
+      <div id="goalList" class="mute">Пока нет целей. Поставь первую, это поможет держать фокус.</div>
+    </section>
+  </div>
+
+  <!-- ===== КАЛЬКУЛЯТОР ===== -->
+  <div data-panel="calc" class="hidden">
+    <section class="card">
+      <h2>Сколько уходит на ставки</h2>
+      <label class="f">Сколько ставишь в среднем за неделю, ₽</label>
+      <input id="cWeek" type="text" inputmode="numeric" data-money placeholder="например, 50000">
+      <label class="f">Сколько в среднем проигрываешь за неделю, ₽</label>
+      <input id="cLoss" type="text" inputmode="numeric" data-money placeholder="например, 20000">
+      <div class="btns"><button onclick="calc()">Посчитать</button></div>
+      <div class="calc-res" id="calcRes"></div>
+    </section>
+
+    <section class="card">
+      <h2>Вклад: сколько заработаешь</h2>
+      <label class="f">Сумма вклада, ₽</label>
+      <input id="dAmt" type="text" inputmode="numeric" data-money placeholder="например, 100000">
+      <div class="row">
+        <div><label class="f">Ставка, % годовых</label><input id="dRate" type="number" inputmode="decimal" value="12"></div>
+        <div><label class="f">Срок, месяцев</label><input id="dTerm" type="number" inputmode="numeric" value="12"></div>
+      </div>
+      <label class="f">Пополнять каждый месяц, ₽ (необязательно)</label>
+      <input id="dTopUp" type="text" inputmode="numeric" data-money placeholder="0">
+      <div class="btns"><button onclick="calcDeposit()">Посчитать вклад</button></div>
+      <div class="calc-res" id="depRes"></div>
+      <div id="depTable"></div>
+      <p class="mute" style="margin-top:10px">Расчёт с ежемесячной капитализацией процентов и без учёта налога на доход. Реальные условия банка могут отличаться: уточни их перед тем, как класть деньги.</p>
+    </section>
+
+    <section class="card">
+      <h2>Что если отложить</h2>
+      <label class="f">Сколько откладываешь в месяц, ₽</label>
+      <input id="cSave" type="text" inputmode="numeric" data-money placeholder="например, 10000">
+      <label class="f">Цель, ₽</label>
+      <input id="cTarget" type="text" inputmode="numeric" data-money placeholder="например, 300000">
+      <div class="btns"><button onclick="calcGoal()">Посчитать срок</button></div>
+      <div class="calc-res" id="calcGoalRes"></div>
+    </section>
+  </div>
+
+  <!-- ===== ЖУРНАЛ ===== -->
+  <div data-panel="log" class="hidden">
+    <section class="card">
+      <h2>Журнал ставок</h2>
+      <div id="log" class="mute">Пока пусто.</div>
+    </section>
+  </div>
+
+  <nav class="tabs bottom-nav">
+    <button class="on" data-tab="today">Сегодня</button>
+    <button data-tab="budget">Бюджет</button>
+    <button data-tab="goals">Цели</button>
+    <button data-tab="calc">Калькулятор</button>
+    <button data-tab="log">Журнал</button>
+  </nav>
+</div>
+
+<script>
+const S = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const DEFAULT_BUDGET = [
+  { id: 'home', name: 'Жильё',             rub: 0 },
+  { id: 'food', name: 'Еда и быт',         rub: 0 },
+  { id: 'debt', name: 'Долги и кредиты',   rub: 0 },
+  { id: 'save', name: 'Накопления',        rub: 0 },
+  { id: 'life', name: 'Жизнь и транспорт', rub: 0 },
+  { id: 'bets', name: 'Ставки (лучше 0)',  rub: 0 },
+  { id: 'res',  name: 'Резерв',            rub: 0 },
+];
+let bets = S.get('bets', []);
+let rules = S.get('rules', { dayLimit: 0, maxBet: 0 });
+let goals = S.get('goals', []);
+let incomes = S.get('incomes', []);
+let budget = S.get('budget2', DEFAULT_BUDGET);
+let pending = null;
+
+const pad = n => String(n).padStart(2, '0');
+const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const todayKey = () => keyOf(new Date());
+const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return keyOf(d); };
+const monthPrefix = () => todayKey().slice(0, 7);
+const money = n => Math.round(n).toLocaleString('ru-RU') + ' ₽';
+const fmt = n => (n > 0 ? '+' : '') + Math.round(n).toLocaleString('ru-RU');
+const sumFor = list => list.reduce((a, b) => a + (+b.result || 0), 0);
+const sumDay = k => sumFor(bets.filter(b => b.date === k));
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+function plural(n, forms) {
+  const a = Math.abs(n) % 100, b = a % 10;
+  if (a > 10 && a < 20) return forms[2];
+  if (b > 1 && b < 5) return forms[1];
+  if (b === 1) return forms[0];
+  return forms[2];
+}
+
+
+/* ---------- Деньги: пробелы между разрядами ---------- */
+function fmtNum(n) {
+  const v = Math.round(+n || 0);
+  return v ? v.toLocaleString('ru-RU') : '';
+}
+function numVal(el) {
+  const node = typeof el === 'string' ? document.getElementById(el) : el;
+  if (!node) return 0;
+  return +String(node.value).replace(/[\s\u00a0₽]/g, '').replace(',', '.') || 0;
+}
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (!t.matches || !t.matches('[data-money]')) return;
+  const digits = String(t.value).replace(/[^\d]/g, '');
+  t.value = digits ? (+digits).toLocaleString('ru-RU') : '';
+});
+
+/* ---------- Табы ---------- */
+document.querySelectorAll('.tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.tab;
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b === btn));
+    document.querySelectorAll('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== tab));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+document.querySelectorAll('[data-range]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    chartRange = +btn.dataset.range;
+    document.querySelectorAll('[data-range]').forEach(b => b.classList.toggle('on', b === btn));
+    renderChart();
+  });
+});
+
+/* ---------- Итоги и правила ---------- */
+function renderSummary() {
+  const t = sumDay(todayKey());
+  const w = sumFor(bets.filter(b => b.date >= daysAgo(6)));
+  const m = sumFor(bets.filter(b => b.date.startsWith(monthPrefix())));
+  [['todayNet', t], ['weekNet', w], ['monthNet', m]].forEach(([id, v]) => {
+    const el = document.getElementById(id);
+    el.textContent = fmt(v); el.className = 'v ' + (v < 0 ? 'neg' : v > 0 ? 'pos' : '');
+  });
+}
+
+
+/* ---------- График ---------- */
+let chartPoints = [];
+let chartRange = 90;
+function renderChart() {
+  const ordered = bets.slice().sort((a, b) => (a.id || 0) - (b.id || 0));
+  const n = Math.max(1, Math.min(chartRange, ordered.length || 1));
+  const list = ordered.slice(-n);
+  let bal = sumFor(ordered.slice(0, ordered.length - list.length));
+  const candles = list.map(b => {
+    const open = bal;
+    const close = bal + (+b.result || 0);
+    bal = close;
+    return { date: b.date, time: b.time, type: b.type, bet: b.bet, result: +b.result || 0,
+             open, close, high: Math.max(open, close), low: Math.min(open, close), vol: Math.abs(+b.bet || 0) };
+  });
+  if (!candles.length) {
+    document.getElementById('chart').innerHTML = '';
+    document.getElementById('chart').setAttribute('viewBox', '0 0 560 330');
+    document.getElementById('tip').textContent = 'Пока нет ставок. Запиши первую, и здесь появится график.';
+    chartPoints = [];
+    return;
+  }
+  const closes = candles.map(c => c.close);
+  const ma = closes.map((_, i) => {
+    const from = Math.max(0, i - 6), part = closes.slice(from, i + 1);
+    return part.reduce((a, b) => a + b, 0) / part.length;
+  });
+
+  const cw = Math.max(9, Math.min(18, 560 / n));
+  const W = Math.max(560, Math.round(n * cw + 60)), H = 330;
+  const padL = 56, padR = 10, padT = 12, priceB = 232, volT = 246, volB = 300;
+  const hi = Math.max(...candles.map(c => c.high), ...ma, 1);
+  const lo = Math.min(...candles.map(c => c.low), ...ma, 0);
+  const span = hi - lo || 1000;
+  const top = hi + span * .06, bot = lo - span * .06;
+  const y = v => padT + (top - v) / (top - bot) * (priceB - padT);
+  const volMax = Math.max(1, ...candles.map(c => c.vol));
+  const vy = v => volB - (v / volMax) * (volB - volT);
+  const x = i => padL + i * cw + cw / 2;
+  const body = Math.max(4, cw * .6);
+  const UP = '#22c55e', DN = '#ef4444';
+
+  let s = '';
+  for (let i = 0; i <= 4; i++) {
+    const v = bot + (top - bot) * i / 4, yy = y(v);
+    s += `<line x1="${padL}" x2="${W-padR}" y1="${yy}" y2="${yy}" stroke="rgba(255,255,255,.07)"/>`;
+    s += `<text x="${padL-8}" y="${yy+4}" text-anchor="end" fill="#8b92a8" font-size="11">${formatK(v)}</text>`;
+  }
+  s += `<line x1="${padL}" x2="${W-padR}" y1="${volB}" y2="${volB}" stroke="rgba(255,255,255,.1)"/>`;
+  candles.forEach((c, i) => {
+    const col = c.result > 0 ? UP : c.result < 0 ? DN : '#8b92a8';
+    const cx = x(i);
+    const yTop = y(c.high), yBot = y(c.low);
+    s += `<rect x="${cx - body/2}" y="${yTop}" width="${body}" height="${Math.max(2, yBot - yTop)}" rx="2" fill="${col}"/>`;
+    s += `<rect x="${cx - body/2}" y="${vy(c.vol)}" width="${body}" height="${volB - vy(c.vol)}" fill="${col}" opacity=".35"/>`;
+  });
+  if (candles.length > 1) {
+    s += `<polyline points="${ma.map((v, i) => `${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="#facc15" stroke-width="1.6" stroke-linejoin="round" opacity=".9"/>`;
+  }
+  s += `<text x="${padL}" y="${volT - 4}" fill="#8b92a8" font-size="10">сумма ставки</text>`;
+  const step = Math.max(1, Math.round(n / 8));
+  candles.forEach((c, i) => {
+    if (i % step === 0 || i === n - 1) {
+      s += `<text x="${x(i)}" y="${H-6}" text-anchor="middle" fill="#8b92a8" font-size="11">#${ordered.length - list.length + i + 1}</text>`;
+    }
+  });
+  const last = candles[candles.length - 1];
+  const ly = y(last.close);
+  const lc = last.close >= last.open ? UP : DN;
+  s += `<line x1="${padL}" x2="${W-padR}" y1="${ly}" y2="${ly}" stroke="${lc}" stroke-dasharray="3 3" opacity=".6"/>`;
+  s += `<rect x="${W-padR-70}" y="${ly-9}" width="70" height="18" rx="5" fill="${lc}"/>`;
+  s += `<text x="${W-padR-35}" y="${ly+4}" text-anchor="middle" fill="#0b0d14" font-size="11" font-weight="700">${fmt(last.close)}</text>`;
+  candles.forEach((c, i) => {
+    s += `<rect x="${x(i) - cw/2}" y="0" width="${cw}" height="${H}" fill="transparent" data-i="${i}" style="cursor:crosshair"/>`;
+  });
+
+  const svg = document.getElementById('chart');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.style.width = W + 'px';
+  svg.innerHTML = s;
+  chartPoints = candles;
+  chartOffset = ordered.length - list.length;
+  svg.querySelectorAll('[data-i]').forEach(el => el.addEventListener('click', () => showTip(+el.dataset.i)));
+  showTip(candles.length - 1);
+}
+function formatK(v) {
+  const a = Math.abs(v);
+  if (a >= 1000) return (v / 1000).toFixed(a >= 10000 ? 0 : 1).replace('.0', '') + ' тыс';
+  return Math.round(v) + '';
+}
+function ordered_offset(i) { return chartOffset + i + 1; }
+let chartOffset = 0;
+function showTip(i) {
+  const p = chartPoints[i];
+  if (!p) return;
+  const dt = p.date.slice(8) + '.' + p.date.slice(5,7) + '.' + p.date.slice(0,4);
+  const kind = p.type === 'win' ? 'выигрыш' : 'проигрыш';
+  const cls = p.result >= 0 ? 'pos' : 'neg';
+  document.getElementById('tip').innerHTML =
+    `<b>Ставка #${ordered_offset(i)}</b> · ${dt} ${p.time} · ${kind} · ` +
+    `<span class="${cls}">${fmt(p.result)} ₽</span> · баланс <b>${fmt(p.close)} ₽</b>`;
+}
+
+/* ---------- Ставки ---------- */
+function addBet(type) {
+  const amtId = type === 'win' ? 'winAmt' : 'lossAmt';
+  const amt = Math.abs(numVal(amtId));
+  const msg = document.getElementById('betMsg');
+  if (!amt) { msg.textContent = 'Укажи сумму ' + (type === 'win' ? 'выигрыша.' : 'проигрыша.'); return; }
+      const result = type === 'win' ? amt : -amt;
+  const now = new Date();
+  bets.push({ id: Date.now(), date: todayKey(), time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+              bet: amt, result, type, feel: pending?.feel || '', instead: pending?.instead || '' });
+  S.set('bets', bets);
+  pending = null;
+  document.getElementById(amtId).value = '';
+  msg.textContent = type === 'win' ? 'Выигрыш записан. Помни: выигрыш не повод играть дальше.' : 'Проигрыш записан. Честность с собой — это уже шаг.';
+  render();
+}
+
+function deleteBet(id) {
+  if (!confirm('Удалить эту запись?')) return;
+  bets = bets.filter(b => b.id !== id);
+  S.set('bets', bets);
+  render();
+}
+
+function renderLog() {
+  const log = document.getElementById('log');
+  if (!bets.length) { log.className = 'mute'; log.textContent = 'Пока пусто. Записи появятся здесь.'; return; }
+  log.className = '';
+  log.innerHTML = bets.slice().reverse().slice(0, 80).map(b => `
+    <div class="item">
+      <div style="flex:1;min-width:0">
+        <div>${b.date.slice(8)}.${b.date.slice(5,7)} · ${b.time} · ${b.type === 'win' ? 'выигрыш' : 'проигрыш'}</div>
+        <div class="sub">${b.feel ? escapeHtml(b.feel) : '—'}${b.instead ? ' · ' + escapeHtml(b.instead) : ''}</div>
+      </div>
+      <div class="amt ${b.result < 0 ? 'neg' : 'pos'}">${fmt(b.result)} ₽</div>
+      <button class="del" onclick="deleteBet(${b.id || 0})" title="Удалить">✕</button>
+    </div>`).join('');
+}
+
+/* ---------- Доходы ---------- */
+
+
+function monthIncome() { return incomes.filter(i => i.date.startsWith(monthPrefix())).reduce((a, b) => a + b.amount, 0); }
+function monthBets() { return sumFor(bets.filter(b => b.date.startsWith(monthPrefix()))); }
+
+
+/* ---------- Бюджет (в рублях) ---------- */
+function budgetTotal() { return budget.reduce((a, c) => a + (+c.rub || 0), 0); }
+
+function renderBudgetEditor() {
+  const box = document.getElementById('budgetList');
+  box.innerHTML = budget.map((c, i) => `
+    <div class="cat-row">
+      <div class="cat-head"><span>${escapeHtml(c.name)}</span></div>
+      <div class="cat-inputs">
+        <input type="text" inputmode="numeric" data-money min="0" value="${fmtNum(c.rub)}" data-i="${i}" class="rubInp" placeholder="0">
+        <span>₽ в месяц</span>
+      </div>
+    </div>`).join('');
+  box.querySelectorAll('.rubInp').forEach(inp => {
+    inp.addEventListener('input', () => {
+      budget[+inp.dataset.i].rub = Math.max(0, numVal(inp) || 0);
+      updateBudgetSum();
+    });
+  });
+  updateBudgetSum();
+}
+
+function updateBudgetSum() {
+  const total = budgetTotal();
+  document.getElementById('budgetSum').innerHTML =
+    `<span class="mute">Всего в распределении: <b>${money(total)}</b> в месяц.</span>`;
+}
+
+function saveBudget() {
+  S.set('budget2', budget);
+  document.getElementById('budgetMsg').textContent = 'Распределение сохранено.';
+}
+
+
+/* ---------- Цели ---------- */
+function addGoal() {
+  const name = document.getElementById('goalName').value.trim();
+  const target = numVal('goalTarget');
+  const saved = numVal('goalSaved') || 0;
+  const msg = document.getElementById('goalMsg');
+  if (!name || !target) { msg.textContent = 'Укажи название и сумму цели.'; return; }
+  goals.push({ id: Date.now(), name, target, saved });
+  S.set('goals', goals);
+  ['goalName', 'goalTarget'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('goalSaved').value = '0';
+  msg.textContent = 'Цель добавлена.';
+  renderGoals();
+}
+function addToGoal(id) {
+  const input = document.getElementById('add_' + id);
+  const amount = numVal(input);
+  if (!amount || amount <= 0) return;
+  const g = goals.find(x => x.id === id);
+  if (!g) return;
+  g.saved += amount;
+  S.set('goals', goals);
+  input.value = '';
+  lastGoalId = id;
+  renderGoals();
+  setTimeout(() => { lastGoalId = null; }, 900);
+}
+function deleteGoal(id) {
+  if (!confirm('Удалить эту цель?')) return;
+  goals = goals.filter(x => x.id !== id);
+  S.set('goals', goals);
+  renderGoals();
+}
+let lastGoalId = null;
+function jarSvg(g, p) {
+  const h = 116, top = 12;
+  const target = top + h - Math.max(0, Math.min(p, 1)) * h;
+  const start = top + h + 4;
+  return `
+  <svg class="jar" viewBox="0 0 120 140" aria-hidden="true">
+    <defs>
+      <clipPath id="c${g.id}"><rect x="12" y="12" width="96" height="116" rx="26"/></clipPath>
+      <linearGradient id="jg${g.id}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#67e8f9"/><stop offset="100%" stop-color="#6366f1"/>
+      </linearGradient>
+    </defs>
+    <rect x="12" y="12" width="96" height="116" rx="26" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.22)" stroke-width="2"/>
+    <g clip-path="url(#c${g.id})">
+      <g class="fill-g" data-t="translateY(${target}px)" style="transform:translateY(${start}px)">
+        <path class="wave" d="M0 6 Q15 0 30 6 T60 6 T90 6 T120 6 T150 6 T180 6 V140 H0 Z" fill="url(#jg${g.id})"/>
+        <rect x="0" y="6" width="120" height="140" fill="url(#jg${g.id})" opacity=".85"/>
+      </g>
+    </g>
+    <text x="60" y="78" text-anchor="middle" fill="#fff" font-size="20" font-weight="800" style="text-shadow:0 2px 8px rgba(0,0,0,.4)">${Math.round(p * 100)}%</text>
+  </svg>`;
+}
+
+function renderGoals() {
+  const box = document.getElementById('goalList');
+  if (!goals.length) { box.className = 'mute'; box.textContent = 'Пока нет целей. Поставь первую, это поможет держать фокус.'; return; }
+  box.className = '';
+  box.innerHTML = goals.map(g => {
+    const p = Math.min(g.saved / g.target, 1);
+    const left = Math.max(g.target - g.saved, 0);
+    const done = g.saved >= g.target;
+    return `
+      <div class="goal ${g.id === lastGoalId ? 'bump' : ''}">
+        <div class="goal-top">
+          ${jarSvg(g, p)}
+          <div class="goal-info">
+            <div class="goal-head">
+              <b>${escapeHtml(g.name)}</b>
+              ${done ? '<span class="pos" style="font-size:13px">Готово!</span>' : ''}
+            </div>
+            <div class="goal-nums">${money(g.saved)} из ${money(g.target)}</div>
+            <div class="goal-nums">${done ? 'Цель достигнута' : 'Осталось ' + money(left)}</div>
+            ${done ? `<div class="goal-actions"><button class="del" onclick="deleteGoal(${g.id})">Удалить цель</button></div>` : `
+            <div class="goal-actions">
+              <input id="add_${g.id}" type="text" inputmode="numeric" data-money placeholder="сумма, ₽">
+              <button class="small ok" onclick="addToGoal(${g.id})">Отложить</button>
+            </div>
+            <div class="goal-actions"><button class="del" onclick="deleteGoal(${g.id})">Удалить цель</button></div>`}
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelectorAll('.fill-g').forEach(el => el.style.transform = el.dataset.t);
+  }));
+}
+
+/* ---------- Калькулятор ---------- */
+function calc() {
+  const week = numVal('cWeek') || 0;
+  const loss = numVal('cLoss') || 0;
+  const out = document.getElementById('calcRes');
+  if (!week && !loss) { out.innerHTML = '<div><span class="mute">Введи хотя бы одну сумму</span></div>'; return; }
+  const rows = [
+    ['В месяц (ставки)', money(week * 4.33)],
+    ['В год (ставки)', money(week * 52)],
+    ['В месяц (проигрыш)', money(loss * 4.33)],
+    ['В год (проигрыш)', money(loss * 52)],
+  ];
+  out.innerHTML = rows.map(([a, b]) => `<div><span class="mute">${a}</span><span class="neg">${b}</span></div>`).join('');
+}
+
+// Капитализация ежемесячно, пополнение в конце каждого месяца
+function depositValue(P, ratePct, months, topUp) {
+  const r = ratePct / 100 / 12;
+  let bal = P;
+  let contributed = P;
+  for (let m = 1; m <= months; m++) {
+    bal *= (1 + r);
+    if (m < months) { bal += topUp; contributed += topUp; }
+  }
+  return { final: bal, contributed, profit: bal - contributed };
+}
+
+function calcDeposit() {
+  const P = Math.max(0, numVal('dAmt') || 0);
+  const rate = Math.max(0, numVal('dRate') || 0);
+  const term = Math.max(1, Math.round(numVal('dTerm') || 0));
+  const topUp = Math.max(0, numVal('dTopUp') || 0);
+  const out = document.getElementById('depRes');
+  const tbl = document.getElementById('depTable');
+  if (!P) { out.innerHTML = '<div><span class="mute">Введи сумму вклада</span></div>'; tbl.innerHTML = ''; return; }
+
+  const res = depositValue(P, rate, term, topUp);
+  const monthlyProfit = res.profit / term;
+  out.innerHTML = [
+    ['Итого на счёте', money(res.final)],
+    ['Внесено всего', money(res.contributed)],
+    ['Заработок (проценты)', `+${money(res.profit)}`],
+    ['В среднем в месяц', `+${money(monthlyProfit)}`],
+  ].map(([a, b]) => `<div><span class="mute">${a}</span><span class="${a.startsWith('Заработок') || a.startsWith('В среднем') ? 'pos' : ''}">${b}</span></div>`).join('');
+
+  const periods = [...new Set([6, 12, 24, 36, term].filter(m => m <= 120 && m >= 1))].sort((a, b) => a - b);
+  tbl.innerHTML = `<table class="plan">
+    <tr><th>Срок</th><th>На счёте</th><th>Заработок</th></tr>
+    ${periods.map(m => {
+      const r2 = depositValue(P, rate, m, topUp);
+      return `<tr><td>${m} мес.</td><td>${money(r2.final)}</td><td class="pos">+${money(r2.profit)}</td></tr>`;
+    }).join('')}
+  </table>`;
+}
+
+function calcGoal() {
+  const save = numVal('cSave') || 0;
+  const target = numVal('cTarget') || 0;
+  const out = document.getElementById('calcGoalRes');
+  if (!save || !target) { out.innerHTML = '<div><span class="mute">Введи сумму и цель</span></div>'; return; }
+  const months = Math.ceil(target / save);
+  const years = Math.floor(months / 12), rem = months % 12;
+  const text = (years ? `${years} ${plural(years, ['год','года','лет'])}` : '') +
+               (rem ? (years ? ' ' : '') + `${rem} ${plural(rem, ['месяц','месяца','месяцев'])}` : '');
+  out.innerHTML = `
+    <div><span class="mute">Срок</span><span class="pos">${text}</span></div>
+    <div><span class="mute">Если откладывать на 1000 ₽ в месяц меньше</span><span>${Math.ceil(target / Math.max(save - 1000, 1))} мес.</span></div>`;
+}
+
+/* ---------- Общее ---------- */
+function render() {
+  document.getElementById('today').textContent =
+    new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+  renderSummary(); renderChart();
+  renderLog(); renderBudgetEditor(); renderGoals();
+  document.querySelectorAll('[data-money]').forEach(i => { if (document.activeElement !== i && i.value) i.value = fmtNum(numVal(i)); });
+}
+
+render();
+setInterval(render, 60000);
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
